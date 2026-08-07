@@ -1,0 +1,27 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // A signed-in user may only touch documents under their own users/{uid} tree.
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+
+      // Personal dictionary entries: users/{userId}/entries/{entryId}
+      match /entries/{entryId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // User-defined tags: users/{userId}/tags/{tagId}
+      match /tags/{tagId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // Everything else is denied by default (no catch-all allow).
+  }
+}
