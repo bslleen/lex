@@ -3,7 +3,9 @@
 import { useState } from "react";
 
 import { addTag } from "@/lib/firestore";
+import { colorForTagName } from "@/lib/tagColor";
 import type { Tag } from "@/types";
+import TagPickerChip from "@/components/ui/TagPickerChip";
 
 interface Props {
   uid: string;
@@ -14,12 +16,12 @@ interface Props {
   onChange: (next: string[]) => void;
 }
 
-const DEFAULT_TAG_COLOR = "#6A4E9E";
-
 /**
- * Multi-select over the user's tags. Checkboxes toggle selection; the text
- * field creates a brand-new tag (persisted to users/{uid}/tags) and selects it.
- * Entries store tag *names* in their `tags` array.
+ * Multi-select over the user's tags, rendered as color-coded pills. Multiple
+ * tags can be active at once (the design reference is single-select, but
+ * the app's data model — and prior tested behavior — supports many tags per
+ * entry, so that capability is kept). The text field creates a brand-new
+ * tag (persisted to users/{uid}/tags) and selects it.
  */
 export default function TagMultiSelect({
   uid,
@@ -42,14 +44,13 @@ export default function TagMultiSelect({
     const name = newTag.trim();
     if (!name) return;
 
-    // If it already exists, just select it.
     const exists = availableTags.some(
       (t) => t.name.toLowerCase() === name.toLowerCase(),
     );
     if (!exists) {
       setBusy(true);
       try {
-        await addTag(uid, { name, color: DEFAULT_TAG_COLOR });
+        await addTag(uid, { name, color: colorForTagName(name) });
       } finally {
         setBusy(false);
       }
@@ -59,29 +60,21 @@ export default function TagMultiSelect({
   }
 
   return (
-    <fieldset>
-      <legend>Tags</legend>
+    <div>
+      <div className="mb-2 text-xs font-semibold text-taupe">Tags</div>
 
-      {availableTags.length === 0 ? (
-        <p>No tags yet — create one below.</p>
-      ) : (
-        <ul style={{ listStyle: "none", padding: 0 }}>
-          {availableTags.map((tag) => (
-            <li key={tag.id}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={selected.includes(tag.name)}
-                  onChange={() => toggle(tag.name)}
-                />{" "}
-                {tag.name}
-              </label>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="flex flex-wrap gap-2">
+        {availableTags.map((tag) => (
+          <TagPickerChip
+            key={tag.id}
+            name={tag.name}
+            active={selected.includes(tag.name)}
+            onClick={() => toggle(tag.name)}
+          />
+        ))}
+      </div>
 
-      <div>
+      <div className="mt-2.5 flex gap-2">
         <input
           type="text"
           placeholder="New tag name"
@@ -93,13 +86,17 @@ export default function TagMultiSelect({
               void handleAddTag();
             }
           }}
+          className="min-w-0 flex-1 rounded-xl border border-black/[0.08] bg-white px-3 py-2 text-sm text-ink outline-none"
         />
-        <button type="button" onClick={() => void handleAddTag()} disabled={busy}>
+        <button
+          type="button"
+          onClick={() => void handleAddTag()}
+          disabled={busy}
+          className="shrink-0 rounded-xl border border-black/[0.08] bg-white px-3 py-2 text-sm font-medium text-ink-soft disabled:opacity-50"
+        >
           {busy ? "Adding…" : "Add tag"}
         </button>
       </div>
-
-      {selected.length > 0 && <p>Selected: {selected.join(", ")}</p>}
-    </fieldset>
+    </div>
   );
 }

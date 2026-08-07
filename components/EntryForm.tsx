@@ -10,22 +10,18 @@ interface Props {
   uid: string;
   /** Existing entry when editing; omit for create. */
   initial?: Entry;
-  submitLabel: string;
+  title: string;
   onSubmit: (input: EntryInput) => Promise<void>;
-  onCancel: () => void;
+  onClose: () => void;
 }
 
 /**
- * Shared create/edit form for a dictionary entry. Audio is intentionally
- * skipped for now (audioUrl stays null).
+ * Shared create/edit form for a dictionary entry. Renders its own header
+ * (close / title / Save), matching the design reference's Add screen.
+ * Audio recording is intentionally omitted — out of scope for this pass
+ * (audioUrl stays null).
  */
-export default function EntryForm({
-  uid,
-  initial,
-  submitLabel,
-  onSubmit,
-  onCancel,
-}: Props) {
+export default function EntryForm({ uid, initial, title, onSubmit, onClose }: Props) {
   const [text, setText] = useState(initial?.text ?? "");
   const [definition, setDefinition] = useState(initial?.definition ?? "");
   const [exampleSentence, setExampleSentence] = useState(
@@ -39,9 +35,7 @@ export default function EntryForm({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const unsub = subscribeTags(uid, setAvailableTags, (e) =>
-      setError(e.message),
-    );
+    const unsub = subscribeTags(uid, setAvailableTags, (e) => setError(e.message));
     return unsub;
   }, [uid]);
 
@@ -69,73 +63,83 @@ export default function EntryForm({
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <p>
-        <label>
-          Word / phrase
-          <br />
+    <form onSubmit={handleSubmit} className="flex flex-1 flex-col">
+      <div className="flex items-center justify-between px-5 pt-5">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-cream-dark text-[15px] text-ink"
+        >
+          ✕
+        </button>
+        <div className="text-base font-semibold text-ink">{title}</div>
+        <button
+          type="submit"
+          disabled={submitting}
+          className="rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-cream disabled:opacity-50"
+        >
+          {submitting ? "Saving…" : "Save"}
+        </button>
+      </div>
+
+      <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-5">
+        <label className="block">
+          <div className="mb-1.5 text-xs font-semibold text-taupe">Word</div>
           <input
             type="text"
             value={text}
             onChange={(e) => setText(e.target.value)}
+            placeholder="e.g. Petrichor"
             required
+            className="w-full rounded-2xl border border-black/[0.08] bg-white px-3.5 py-3.5 font-serif text-lg text-ink outline-none"
           />
         </label>
-      </p>
 
-      <p>
-        <label>
-          Definition
-          <br />
+        <label className="block">
+          <div className="mb-1.5 text-xs font-semibold text-taupe">Definition</div>
           <textarea
             value={definition}
             onChange={(e) => setDefinition(e.target.value)}
+            placeholder="What does it mean to you?"
             required
             rows={3}
+            className="min-h-[64px] w-full resize-none rounded-2xl border border-black/[0.08] bg-white px-3.5 py-3.5 text-sm text-ink outline-none"
           />
         </label>
-      </p>
 
-      <p>
-        <label>
-          Example sentence
-          <br />
+        <label className="block">
+          <div className="mb-1.5 text-xs font-semibold text-taupe">Example sentence</div>
           <textarea
             value={exampleSentence}
             onChange={(e) => setExampleSentence(e.target.value)}
+            placeholder="Use it in a sentence"
             rows={2}
+            className="min-h-[56px] w-full resize-none rounded-2xl border border-black/[0.08] bg-white px-3.5 py-3.5 text-sm text-ink outline-none"
           />
         </label>
-      </p>
 
-      <p>
-        <label>
-          <input
-            type="checkbox"
-            checked={favorite}
-            onChange={(e) => setFavorite(e.target.checked)}
-          />{" "}
+        <TagMultiSelect
+          uid={uid}
+          availableTags={availableTags}
+          selected={tags}
+          onChange={setTags}
+        />
+
+        <button
+          type="button"
+          aria-pressed={favorite}
+          onClick={() => setFavorite((f) => !f)}
+          className="flex items-center gap-2 self-start rounded-full border border-black/[0.08] px-3.5 py-2 text-sm text-ink-soft"
+        >
+          <span style={{ color: favorite ? "#6A4E9E" : undefined }}>
+            {favorite ? "★" : "☆"}
+          </span>
           Favorite
-        </label>
-      </p>
-
-      <TagMultiSelect
-        uid={uid}
-        availableTags={availableTags}
-        selected={tags}
-        onChange={setTags}
-      />
-
-      {error && <p role="alert">Error: {error}</p>}
-
-      <p>
-        <button type="submit" disabled={submitting}>
-          {submitting ? "Saving…" : submitLabel}
-        </button>{" "}
-        <button type="button" onClick={onCancel} disabled={submitting}>
-          Cancel
         </button>
-      </p>
+
+        {error && <p role="alert" className="text-sm text-danger">Error: {error}</p>}
+      </div>
     </form>
   );
 }

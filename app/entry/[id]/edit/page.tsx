@@ -33,16 +33,23 @@ export default function EditEntryPage() {
     return unsub;
   }, [user, entryId]);
 
-  if (loading) return <main style={{ padding: 24 }}>Signing in…</main>;
-  if (error) return <main style={{ padding: 24 }}>Error: {error}</main>;
-  if (notFound)
+  if (loading) {
+    return <main className="flex min-h-screen items-center justify-center bg-cream text-ink-soft">Signing in…</main>;
+  }
+  if (error) {
+    return <main className="flex min-h-screen items-center justify-center bg-cream text-danger">Error: {error}</main>;
+  }
+  if (notFound) {
     return (
-      <main style={{ padding: 24 }}>
+      <main className="flex min-h-screen flex-col items-center justify-center gap-3 bg-cream text-ink-soft">
         <p>Entry not found.</p>
-        <Link href="/">← Library</Link>
+        <Link href="/" className="text-plum">← Home</Link>
       </main>
     );
-  if (!user || !entry) return <main style={{ padding: 24 }}>Loading…</main>;
+  }
+  if (!user || !entry) {
+    return <main className="flex min-h-screen items-center justify-center bg-cream text-ink-soft">Loading…</main>;
+  }
 
   async function handleSubmit(input: EntryInput) {
     await updateEntry(user!.uid, entryId, input);
@@ -50,18 +57,14 @@ export default function EditEntryPage() {
   }
 
   return (
-    <main style={{ padding: 24, maxWidth: 640, margin: "0 auto" }}>
-      <p>
-        <Link href={`/entry/${entryId}`}>← Cancel</Link>
-      </p>
-      <h1>Edit entry</h1>
+    <div className="mx-auto flex min-h-screen max-w-md flex-col bg-cream">
       <EntryForm
         uid={user.uid}
         initial={entry}
-        submitLabel="Save changes"
+        title="Edit word"
         onSubmit={handleSubmit}
-        onCancel={() => router.push(`/entry/${entryId}`)}
+        onClose={() => router.push(`/entry/${entryId}`)}
       />
-    </main>
+    </div>
   );
 }

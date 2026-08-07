@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 
 import { useAuth } from "@/components/AuthProvider";
 import EntryForm from "@/components/EntryForm";
@@ -12,8 +11,12 @@ export default function AddEntryPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
 
-  if (loading) return <main style={{ padding: 24 }}>Signing in…</main>;
-  if (!user) return <main style={{ padding: 24 }}>Not signed in.</main>;
+  if (loading) {
+    return <main className="flex min-h-screen items-center justify-center bg-cream text-ink-soft">Signing in…</main>;
+  }
+  if (!user) {
+    return <main className="flex min-h-screen items-center justify-center bg-cream text-ink-soft">Not signed in.</main>;
+  }
 
   async function handleSubmit(input: EntryInput) {
     await addEntry(user!.uid, input);
@@ -21,17 +24,13 @@ export default function AddEntryPage() {
   }
 
   return (
-    <main style={{ padding: 24, maxWidth: 640, margin: "0 auto" }}>
-      <p>
-        <Link href="/">← Library</Link>
-      </p>
-      <h1>Add entry</h1>
+    <div className="mx-auto flex min-h-screen max-w-md flex-col bg-cream">
       <EntryForm
         uid={user.uid}
-        submitLabel="Add entry"
+        title="New word"
         onSubmit={handleSubmit}
-        onCancel={() => router.push("/")}
+        onClose={() => router.push("/")}
       />
-    </main>
+    </div>
   );
 }
