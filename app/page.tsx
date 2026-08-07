@@ -4,8 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
 import { useAuth } from "@/components/AuthProvider";
-import { getEntries } from "@/lib/firestore";
-import type { Entry } from "@/types";
+import { getEntries, subscribeTags } from "@/lib/firestore";
+import { buildSearchIndex, searchEntries } from "@/lib/search";
+import type { Entry, Tag } from "@/types";
 
 interface Group {
   letter: string;
@@ -35,8 +36,11 @@ function groupAlphabetically(entries: Entry[]): Group[] {
 export default function LibraryPage() {
   const { user, loading, error: authError } = useAuth();
   const [entries, setEntries] = useState<Entry[]>([]);
+  const [tags, setTags] = useState<Tag[]>([]);
   const [listError, setListError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [query, setQuery] = useState("");
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
 
   useEffect(() => {
     if (!user) return;
@@ -51,7 +55,33 @@ export default function LibraryPage() {
     return unsub;
   }, [user]);
 
-  const grouped = useMemo(() => groupAlphabetically(entries), [entries]);
+  useEffect(() => {
+    if (!user) return;
+    const unsub = subscribeTags(user.uid, setTags, (e) => setListError(e.message));
+    return unsub;
+  }, [user]);
+
+  // Rebuilt whenever the live entries list changes (new/edited/deleted docs).
+  const searchIndex = useMemo(() => buildSearchIndex(entries), [entries]);
+
+  function toggleTag(name: string) {
+    setSelectedTags((prev) =>
+      prev.includes(name) ? prev.filter((t) => t !== name) : [...prev, name],
+    );
+  }
+
+  const filtered = useMemo(() => {
+    // Tag filter narrows first (a candidate must have every selected tag)...
+    const tagFiltered =
+      selectedTags.length === 0
+        ? entries
+        : entries.filter((e) => selectedTags.every((t) => e.tags.includes(t)));
+    // ...then full-text search narrows further, ranked by relevance.
+    return searchEntries(searchIndex, tagFiltered, query);
+  }, [entries, selectedTags, query, searchIndex]);
+
+  const grouped = useMemo(() => groupAlphabetically(filtered), [filtered]);
+  const isFiltering = query.trim() !== "" || selectedTags.length > 0;
 
   if (loading) return <main style={{ padding: 24 }}>Signing in…</main>;
   if (authError)
@@ -75,6 +105,42 @@ export default function LibraryPage() {
         {entries.length === 1 ? "word" : "words"}
       </p>
 
+      <input
+        type="search"
+        placeholder="Search words, definitions, examples, tags…"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        style={{ width: "100%", boxSizing: "border-box", padding: 8 }}
+        aria-label="Search entries"
+      />
+
+      {tags.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
+          {tags.map((tag) => {
+            const active = selectedTags.includes(tag.name);
+            return (
+              <button
+                key={tag.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggleTag(tag.name)}
+                style={{
+                  border: "1px solid #999",
+                  borderRadius: 999,
+                  padding: "2px 10px",
+                  fontSize: 12,
+                  background: active ? "#333" : "transparent",
+                  color: active ? "#fff" : "#333",
+                  cursor: "pointer",
+                }}
+              >
+                #{tag.name}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {listError && <p role="alert">Error: {listError}</p>}
 
       {ready && entries.length === 0 && (
@@ -82,6 +148,10 @@ export default function LibraryPage() {
           <p>No words yet.</p>
           <Link href="/add">Add your first entry →</Link>
         </div>
+      )}
+
+      {ready && entries.length > 0 && isFiltering && filtered.length === 0 && (
+        <p>No matches.</p>
       )}
 
       {grouped.map(({ letter, items }) => (
