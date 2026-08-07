@@ -12,6 +12,12 @@
  *
  * Requires `npm run dev` already running on :3000, and Anonymous auth
  * enabled in the Firebase console for project lex-ffa8f.
+ *
+ * NOTE: each run signs in as a fresh anonymous user and its entries are
+ * left in Firestore under that throwaway uid (harmless — invisible to any
+ * other session, real usage always gets its own separate anonymous uid).
+ * Delete them from the Firestore console under Authentication > Users if
+ * you want to tidy up dev data.
  */
 import { chromium } from "playwright";
 

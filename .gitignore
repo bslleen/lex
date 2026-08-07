@@ -39,3 +39,6 @@ next-env.d.ts
 firestore-debug.log
 firebase-debug.log
 ui-debug.log
+
+# Playwright saved session (contains auth tokens) — never commit
+test/.auth-state.json
