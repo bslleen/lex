@@ -100,6 +100,30 @@ export function getEntries(
   );
 }
 
+/**
+ * Subscribe to a single entry in real time.
+ * `onData` receives the entry, or null if it doesn't exist / was deleted.
+ * Returns the unsubscribe function.
+ */
+export function getEntry(
+  uid: string,
+  entryId: string,
+  onData: (entry: Entry | null) => void,
+  onError?: (error: FirestoreError) => void,
+): Unsubscribe {
+  return onSnapshot(
+    doc(db, "users", uid, "entries", entryId),
+    (snapshot) => {
+      if (!snapshot.exists()) {
+        onData(null);
+        return;
+      }
+      onData({ id: snapshot.id, ...(snapshot.data() as Omit<Entry, "id">) });
+    },
+    (error) => onError?.(error),
+  );
+}
+
 // --- Tags ------------------------------------------------------------------
 
 /** Create a new tag under users/{uid}/tags and return its id. */
@@ -115,4 +139,24 @@ export async function addTag(uid: string, input: TagInput): Promise<string> {
 export async function getTags(uid: string): Promise<Tag[]> {
   const snapshot = await getDocs(query(tagsCol(uid), orderBy("name")));
   return snapshot.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Tag, "id">) }));
+}
+
+/**
+ * Subscribe to a user's tags in real time, ordered by name.
+ * Returns the unsubscribe function.
+ */
+export function subscribeTags(
+  uid: string,
+  onData: (tags: Tag[]) => void,
+  onError?: (error: FirestoreError) => void,
+): Unsubscribe {
+  return onSnapshot(
+    query(tagsCol(uid), orderBy("name")),
+    (snapshot) => {
+      onData(
+        snapshot.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Tag, "id">) })),
+      );
+    },
+    (error) => onError?.(error),
+  );
 }
